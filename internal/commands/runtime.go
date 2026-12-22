@@ -160,7 +160,7 @@ func surfaceUnreadNotifications(ctx context.Context, out io.Writer, runtime runt
 		}
 	}
 
-	var milestones []struct{ title, bundleID string }
+	var milestones []readyMilestone
 
 	for _, n := range res.Data {
 		// The query asks for unread only, but the backend has answered it with
@@ -178,9 +178,10 @@ func surfaceUnreadNotifications(ctx context.Context, out io.Writer, runtime runt
 			// below, with their identifiers, because those identifiers are
 			// the only thing that makes `proofboard milestone` usable: the
 			// subcommands take one and nothing else in the CLI prints one.
-			milestones = append(milestones, struct{ title, bundleID string }{
-				title:    notificationMetaString(n.Meta, "title", "milestoneTitle", "name"),
-				bundleID: notificationMetaString(n.Meta, "bundleId", "milestoneBundleId", "id"),
+			milestones = append(milestones, readyMilestone{
+				title:     notificationMetaString(n.Meta, "title", "milestoneTitle", "name"),
+				bundleID:  notificationMetaString(n.Meta, "bundleId", "milestoneBundleId", "clusterId", "id"),
+				projectID: notificationMetaString(n.Meta, "projectId"),
 			})
 			markRead(n.ID)
 		case "proposal_viewed", "proposal_accepted", "proposal_declined":
@@ -205,7 +206,14 @@ func surfaceUnreadNotifications(ctx context.Context, out io.Writer, runtime runt
 // `proofboard milestone review|publish|skip` each require one, and this is the
 // only place the CLI can learn it: without this the three subcommands exist
 // but cannot be invoked.
-func printMilestonesReady(out io.Writer, milestones []struct{ title, bundleID string }) {
+// readyMilestone is a detected milestone waiting for a decision. bundleID is
+// the backend MilestoneCluster id; projectID, when the notification carries
+// it, is the project the cluster belongs to.
+type readyMilestone struct {
+	title, bundleID, projectID string
+}
+
+func printMilestonesReady(out io.Writer, milestones []readyMilestone) {
 	if len(milestones) == 0 {
 		return
 	}
@@ -230,9 +238,13 @@ func printMilestonesReady(out io.Writer, milestones []struct{ title, bundleID st
 			continue
 		}
 		fmt.Fprintf(out, "  %s\n", title)
+		projectFlag := ""
+		if projectID := strings.TrimSpace(m.projectID); projectID != "" {
+			projectFlag = " --project " + projectID
+		}
 		fmt.Fprintf(out, "    %s  %s\n", style.Accent(out, "proofboard milestone review "+m.bundleID), style.Muted(out, "inspect it first"))
-		fmt.Fprintf(out, "    %s  %s\n", style.Accent(out, "proofboard milestone publish "+m.bundleID), style.Muted(out, "publish as-is"))
-		fmt.Fprintf(out, "    %s  %s\n", style.Accent(out, "proofboard milestone skip "+m.bundleID), style.Muted(out, "dismiss it"))
+		fmt.Fprintf(out, "    %s  %s\n", style.Accent(out, "proofboard milestone publish "+m.bundleID+projectFlag), style.Muted(out, "publish as-is"))
+		fmt.Fprintf(out, "    %s  %s\n", style.Accent(out, "proofboard milestone skip "+m.bundleID+projectFlag), style.Muted(out, "dismiss it"))
 	}
 }
 
