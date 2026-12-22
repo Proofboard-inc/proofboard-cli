@@ -59,7 +59,8 @@ func newMilestoneActionCommand(ctx context.Context, out io.Writer) *cobra.Comman
 // The milestone id printed by the CLI does not carry its project, so unless
 // --project is given each linked project is tried in turn, the current
 // repository's first. The backend answers 404 for a project that does not
-// hold the milestone, which changes nothing, so trying the next one is safe.
+// hold the milestone (or 200 with no data, which is what it really sends),
+// which changes nothing, so trying the next one is safe.
 func executeMilestoneBundleAction(ctx context.Context, out io.Writer, action, bundleID string, options milestoneActionOptions) error {
 	if action != "publish" && action != "ignore" {
 		return fmt.Errorf("unsupported milestone action %q", action)
@@ -155,5 +156,8 @@ func currentRepoHash(ctx context.Context, workingDir string) string {
 
 func isNotFound(err error) bool {
 	var apiErr *api.Error
+	if errors.Is(err, api.ErrMilestoneNotFound) {
+		return true
+	}
 	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound
 }

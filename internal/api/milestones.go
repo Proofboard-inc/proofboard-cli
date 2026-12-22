@@ -2,10 +2,28 @@ package api
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"strings"
 )
+
+// ErrMilestoneNotFound means the project holds no such milestone. The backend
+// answers that with 200 and "data": null rather than a 404 (seen live on
+// 22 Dec 2026), so the response body is what tells it apart from success.
+var ErrMilestoneNotFound = errors.New("milestone not found in this project")
+
+// milestoneActionResponse is the part of the approve/dismiss answer that says
+// whether a cluster was actually changed.
+type milestoneActionResponse struct {
+	Data json.RawMessage `json:"data"`
+}
+
+func (r milestoneActionResponse) changed() bool {
+	data := strings.TrimSpace(string(r.Data))
+	return data != "" && data != "null"
+}
 
 // A milestone bundle on the backend is the MilestoneCluster entity. Both
 // actions live under the owning project and accept the CLI token
@@ -29,7 +47,14 @@ func (c Client) ApproveMilestoneCluster(ctx context.Context, token, projectID, c
 	if summary := strings.TrimSpace(outcomeSummary); summary != "" {
 		body["outcomeSummary"] = summary
 	}
-	return c.patchJSON(ctx, path, token, body, nil)
+	var response milestoneActionResponse
+	if err := c.patchJSON(ctx, path, token, body, &response); err != nil {
+		return err
+	}
+	if !response.changed() {
+		return ErrMilestoneNotFound
+	}
+	return nil
 }
 
 // DismissMilestoneCluster dismisses a detected milestone without publishing it.
@@ -38,7 +63,14 @@ func (c Client) DismissMilestoneCluster(ctx context.Context, token, projectID, c
 	if err != nil {
 		return fmt.Errorf("dismiss milestone: %w", err)
 	}
-	return c.patchJSON(ctx, path, token, nil, nil)
+	var response milestoneActionResponse
+	if err := c.patchJSON(ctx, path, token, nil, &response); err != nil {
+		return err
+	}
+	if !response.changed() {
+		return ErrMilestoneNotFound
+	}
+	return nil
 }
 
 func milestoneClusterPath(projectID, clusterID, action string) (string, error) {

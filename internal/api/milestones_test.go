@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -27,14 +28,14 @@ func TestMilestoneClusterAPI(t *testing.T) {
 			}
 			approveCalled = true
 			approveBody, _ = io.ReadAll(r.Body)
-			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"success":true,"data":{"_id":"cluster-1","status":"approved"}}`))
 		case "/api/v1/projects/project-1/clusters/cluster-1/dismiss":
 			if r.Method != http.MethodPatch {
 				t.Errorf("dismiss method = %s, want PATCH", r.Method)
 			}
 			dismissCalled = true
 			dismissBody, _ = io.ReadAll(r.Body)
-			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"success":true,"data":{"_id":"cluster-1","status":"dismissed"}}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -71,7 +72,7 @@ func TestMilestoneClusterApproveWithoutSummarySendsNoSummary(t *testing.T) {
 	var body []byte
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ = io.ReadAll(r.Body)
-		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"success":true,"data":{"_id":"c"}}`))
 	}))
 	t.Cleanup(server.Close)
 	client := NewClient(server.URL, "", "", "")
@@ -94,5 +95,23 @@ func TestMilestoneClusterRequiresIDs(t *testing.T) {
 	}
 	if err := client.DismissMilestoneCluster(context.Background(), "token", "p", ""); err == nil {
 		t.Fatal("dismiss without cluster id should fail")
+	}
+}
+
+// The backend answers 200 with "data": null when the cluster is not in the
+// project it was addressed through (seen live on 22 Dec 2026), so an empty
+// result must not read as success.
+func TestMilestoneClusterNotInProjectIsNotFound(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"success":true,"message":"Cluster dismissed","data":null}`))
+	}))
+	t.Cleanup(server.Close)
+	client := NewClient(server.URL, "", "", "")
+	if err := client.DismissMilestoneCluster(context.Background(), "token", "p", "c"); !errors.Is(err, ErrMilestoneNotFound) {
+		t.Fatalf("dismiss error = %v, want ErrMilestoneNotFound", err)
+	}
+	if err := client.ApproveMilestoneCluster(context.Background(), "token", "p", "c", ""); !errors.Is(err, ErrMilestoneNotFound) {
+		t.Fatalf("approve error = %v, want ErrMilestoneNotFound", err)
 	}
 }

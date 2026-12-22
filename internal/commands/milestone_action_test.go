@@ -33,13 +33,19 @@ func (s *clusterServer) handler(t *testing.T) http.HandlerFunc {
 		for _, action := range []string{"approve", "dismiss"} {
 			if r.Method == http.MethodPatch && r.URL.Path == "/api/v1/projects/"+s.owner+"/clusters/"+s.clusterID+"/"+action {
 				w.Header().Set("Content-Type", "application/json")
-				_, _ = w.Write([]byte(`{"success":true}`))
+				_, _ = w.Write([]byte(`{"success":true,"data":{"_id":"x"}}`))
 				return
 			}
 		}
+		// What the real backend does for a cluster that is not in the
+		// project: 200 with no data (22 Dec 2026). A 404 is handled the same.
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusNotFound)
-		_, _ = w.Write([]byte(`{"message":"Cluster not found"}`))
+		if strings.HasPrefix(r.URL.Path, "/api/v1/projects/404-") {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"message":"Project not found"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"success":true,"data":null}`))
 	}
 }
 
@@ -75,7 +81,7 @@ func setupMilestoneTest(t *testing.T, server *clusterServer, linkedProjects ...s
 
 func TestMilestoneActionPublishesClusterInItsLinkedProject(t *testing.T) {
 	server := &clusterServer{owner: "project-2", clusterID: "cluster-1"}
-	setupMilestoneTest(t, server, "project-1", "project-2")
+	setupMilestoneTest(t, server, "404-project", "project-1", "project-2")
 
 	var out bytes.Buffer
 	cmd := newMilestoneActionCommand(context.Background(), &out)
