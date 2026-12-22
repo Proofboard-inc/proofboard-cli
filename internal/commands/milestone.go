@@ -49,35 +49,40 @@ func newMilestoneReviewCommand(ctx context.Context, out io.Writer) *cobra.Comman
 }
 
 func newMilestonePublishCommand(ctx context.Context, out io.Writer) *cobra.Command {
+	var options milestoneActionOptions
 	cmd := &cobra.Command{
 		Use:   "publish <bundle-id>",
 		Short: "Publish a detected milestone as-is",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if err := executeMilestoneBundleAction(ctx, out, "publish", args[0]); err != nil {
+			if err := executeMilestoneBundleAction(ctx, out, "publish", args[0], options); err != nil {
 				return err
 			}
 			_, err := fmt.Fprintln(cmd.OutOrStdout(), "Milestone published.")
 			return err
 		},
 	}
+	cmd.Flags().StringVar(&options.projectID, "project", "", "id of the project the milestone belongs to (default: found among your linked repositories)")
+	cmd.Flags().StringVar(&options.outcomeSummary, "summary", "", "optional one-line outcome to publish with the milestone (up to 1000 characters)")
 	cmd.SetOut(out)
 	return cmd
 }
 
 func newMilestoneSkipCommand(ctx context.Context, out io.Writer) *cobra.Command {
+	var options milestoneActionOptions
 	cmd := &cobra.Command{
 		Use:   "skip <bundle-id>",
 		Short: "Dismiss a detected milestone without publishing it",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if err := executeMilestoneBundleAction(ctx, out, "ignore", args[0]); err != nil {
+			if err := executeMilestoneBundleAction(ctx, out, "ignore", args[0], options); err != nil {
 				return err
 			}
 			_, err := fmt.Fprintln(cmd.OutOrStdout(), "Milestone skipped.")
 			return err
 		},
 	}
+	cmd.Flags().StringVar(&options.projectID, "project", "", "id of the project the milestone belongs to (default: found among your linked repositories)")
 	cmd.SetOut(out)
 	return cmd
 }

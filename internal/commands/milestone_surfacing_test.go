@@ -12,7 +12,7 @@ import (
 // impossible to invoke.
 func TestReadyMilestonesPrintTheirRunnableCommands(t *testing.T) {
 	var out bytes.Buffer
-	printMilestonesReady(&out, []struct{ title, bundleID string }{
+	printMilestonesReady(&out, []readyMilestone{
 		{title: "Checkout rework", bundleID: "bundle-abc123"},
 	})
 
@@ -33,7 +33,7 @@ func TestReadyMilestonesPrintTheirRunnableCommands(t *testing.T) {
 // uninvokable command is offered.
 func TestReadyMilestoneWithoutBundleIDOffersNoCommand(t *testing.T) {
 	var out bytes.Buffer
-	printMilestonesReady(&out, []struct{ title, bundleID string }{{title: "Unnamed work"}})
+	printMilestonesReady(&out, []readyMilestone{{title: "Unnamed work"}})
 
 	got := out.String()
 	if !strings.Contains(got, "Unnamed work") {
@@ -49,5 +49,24 @@ func TestNoMilestonesPrintsNothing(t *testing.T) {
 	printMilestonesReady(&out, nil)
 	if out.Len() != 0 {
 		t.Fatalf("expected silence when nothing is ready, got %q", out.String())
+	}
+}
+
+// When the notification names the milestone's project, the printed commands
+// carry it, so they work from any directory without searching every linked
+// project.
+func TestReadyMilestoneWithProjectPrintsProjectFlag(t *testing.T) {
+	var out bytes.Buffer
+	printMilestonesReady(&out, []readyMilestone{
+		{title: "Checkout rework", bundleID: "cluster-1", projectID: "project-9"},
+	})
+	got := out.String()
+	for _, want := range []string{
+		"proofboard milestone publish cluster-1 --project project-9",
+		"proofboard milestone skip cluster-1 --project project-9",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("output missing %q:\n%s", want, got)
+		}
 	}
 }
