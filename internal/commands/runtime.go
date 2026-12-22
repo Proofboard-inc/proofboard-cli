@@ -201,11 +201,6 @@ func surfaceUnreadNotifications(ctx context.Context, out io.Writer, runtime runt
 	printMilestonesReady(out, milestones)
 }
 
-// printMilestonesReady prints the milestones waiting for a decision, followed
-// by the commands that act on them. The bundle identifier is included because
-// `proofboard milestone review|publish|skip` each require one, and this is the
-// only place the CLI can learn it: without this the three subcommands exist
-// but cannot be invoked.
 // readyMilestone is a detected milestone waiting for a decision. bundleID is
 // the backend MilestoneCluster id; projectID, when the notification carries
 // it, is the project the cluster belongs to.
@@ -213,6 +208,11 @@ type readyMilestone struct {
 	title, bundleID, projectID string
 }
 
+// printMilestonesReady prints the milestones waiting for a decision, followed
+// by the commands that act on them. The bundle identifier is included because
+// `proofboard milestone review|publish|skip` each require one, and this is the
+// only place the CLI can learn it: without this the three subcommands exist
+// but cannot be invoked.
 func printMilestonesReady(out io.Writer, milestones []readyMilestone) {
 	if len(milestones) == 0 {
 		return

@@ -32,8 +32,8 @@ func (r milestoneActionResponse) changed() bool {
 //	PATCH /api/v1/projects/:id/clusters/:clusterId/approve  {"outcomeSummary"?}
 //	PATCH /api/v1/projects/:id/clusters/:clusterId/dismiss
 //
-// Both answer 404 when the cluster is not in that project or the caller does
-// not own the project.
+// Both answer 404 when the caller does not own the project, and 200 with
+// "data": null when the cluster is not in it (ErrMilestoneNotFound).
 
 // ApproveMilestoneCluster publishes a detected milestone. outcomeSummary is
 // optional (the backend accepts up to 1000 characters) and is omitted when
